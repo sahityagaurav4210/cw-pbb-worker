@@ -148,3 +148,7 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Deployment
+credentials.json
+secrets.json

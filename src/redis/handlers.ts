@@ -228,3 +228,48 @@ export async function handleProfileUpdate(message: string) {
     );
   }
 }
+
+
+export async function handleForgotPassword(message: string): Promise<void> {
+  const logger = LoggerManager.getInstance();
+
+  try {
+    const data = JSON.parse(message);
+    const { content, timestamp } = data || {};
+    const { email, username, otp, subject, supportUrl } = content || {};
+
+    if (!email || !username || !otp) {
+      logger.warn("Received forgot password message with missing fields: " + message);
+      return;
+    }
+
+    const forgotPasswordTemplate = (
+      await fs.readFile("./templates/forgot-password.html", "utf-8")
+    )
+      .toString()
+      .replaceAll("{{userName}}", username)
+      .replaceAll("{{otp}}", otp.toString())
+      .replaceAll("{{supportUrl}}", supportUrl || "mailto:support@codingworks.in")
+      .replaceAll("{{subject}}", subject || "Password Reset OTP")
+      .replaceAll("{{timestamp}}", timestamp || new Date().toLocaleString());
+
+    const transporter = NodeMailer.getInstance();
+    const mailOptions = {
+      from: `Coding Works <${NodeMailer.SMTPConfig.user}>`,
+      to: email,
+      subject: subject || "Password Reset OTP Verification",
+      text: `Hello ${username}, your OTP for password reset is: ${otp}. It is valid for 10 minutes.`,
+      html: forgotPasswordTemplate,
+    };
+
+    await transporter.sendMail(mailOptions);
+    logger.info(
+      `Mail sent successfully to ${email} for forgot password OTP notification.`
+    );
+  } catch (error) {
+    logger.error(
+      "Error occurred while sending forgot password OTP notification:",
+      error
+    );
+  }
+}
