@@ -3,6 +3,7 @@ export enum RedisConstants {
   PROFILE_UPDATE_CHANNEL_NAME = "profile_updates",
   SKILL_ADDITION_CHANNEL_NAME = "skill_additions",
   SKILL_UPDATE_CHANNEL_NAME = "skill_updates",
+  FORGOT_PASSWORD_CHANNEL_NAME = "forgot_password_updates",
   REQUEST_KEY_PREFIX = "cw-pbb-worker",
 }
 

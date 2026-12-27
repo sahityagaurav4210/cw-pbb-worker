@@ -2,6 +2,7 @@ import { Redis } from "ioredis";
 import { RedisConstants } from "../constants.js";
 import { LoggerManager } from "../config/index.js";
 import {
+  handleForgotPassword,
   handleLoginUpdates,
   handleProfileUpdate,
   handleSkillAddition,
@@ -23,6 +24,7 @@ export class Subscriber {
     await this.instance.subscribe(RedisConstants.PROFILE_UPDATE_CHANNEL_NAME);
     await this.instance.subscribe(RedisConstants.SKILL_ADDITION_CHANNEL_NAME);
     await this.instance.subscribe(RedisConstants.SKILL_UPDATE_CHANNEL_NAME);
+    await this.instance.subscribe(RedisConstants.FORGOT_PASSWORD_CHANNEL_NAME);
 
     logger.info("Subscribed to all channels successfully.");
   }
@@ -68,6 +70,10 @@ export class Subscriber {
 
           case RedisConstants.SKILL_UPDATE_CHANNEL_NAME:
             await handleSkillUpdate(message);
+            break;
+
+          case RedisConstants.FORGOT_PASSWORD_CHANNEL_NAME:
+            await handleForgotPassword(message);
             break;
 
           default:
