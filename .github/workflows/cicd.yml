@@ -1,0 +1,88 @@
+name: cw-pbb-worker ci/cd pipeline
+
+on:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        node-version: [20.x]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Get short commit hash
+        run: echo "SHORT_SHA=$(git rev-parse --short HEAD)" >> $GITHUB_ENV
+
+      - name: Setting up the things
+        uses: actions/setup-node@v3
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: "npm"
+
+      - name: Installing dependencies
+        run: npm install
+
+      - name: Building the source code
+        run: npm run build
+
+      - name: Quality gate analysis
+        env:
+          SONARQUBE_TOKEN: ${{ secrets.SONARQUBE_SECRET }}
+          SONAR_HOST_URL: ${{ vars.SONARQUBE_HOST }}
+        uses: sonarsource/sonarcloud-github-action@master
+        with:
+          args: >
+            -Dsonar.host.url=${SONAR_HOST_URL}
+            -Dsonar.token=${SONARQUBE_TOKEN}
+            -Dsonar.qualitygate.wait=true
+
+      - name: Preparing the development image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          PORT: ${{ secrets.DEV_PORT }}
+        run: |
+          docker build --build-arg PORT=${PORT} -t cw-pbb-worker-dev .
+          docker tag cw-pbb-worker-dev ${DOCKER_USERNAME}/cw-pbb-worker-dev:${SHORT_SHA}
+
+      - name: Publishing the development image
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_SECRET }}
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker login -u ${DOCKER_USERNAME} -p ${DOCKER_PASSWORD}
+          docker push ${DOCKER_USERNAME}/cw-pbb-worker-dev:${SHORT_SHA}
+
+      - name: Preparing the production image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/release'
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          GH_PWD: ${{ secrets.GH_SECRET }}
+          GH_USERNAME: ${{ vars.GH_USERNAME }}
+          PORT: ${{ secrets.PROD_PORT }}
+        run: |
+          docker build --build-arg PORT=${PORT} -t ${DOCKER_USERNAME}/cw-pbb-worker:${SHORT_SHA} -t ghcr.io/${GH_USERNAME}/cw-pbb-worker:${SHORT_SHA} .
+
+      - name: Publishing the production image
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_SECRET }}
+          GH_PWD: ${{ secrets.GH_SECRET }}
+          GH_USERNAME: ${{ vars.GH_USERNAME }}
+        if: github.event_name == 'push' && github.ref == 'refs/heads/release'
+        run: |
+          echo "Logging and pushing the image to DockerHub"
+
+          docker login -u ${DOCKER_USERNAME} -p ${DOCKER_PASSWORD}
+          docker push ${DOCKER_USERNAME}/cw-pbb-worker:${SHORT_SHA}
+
+          echo "Logging and pushing the image to GHCR"
+
+          docker login ghcr.io -u ${GH_USERNAME} -p ${GH_PWD}
+          docker push ghcr.io/${GH_USERNAME}/cw-pbb-worker:${SHORT_SHA}
